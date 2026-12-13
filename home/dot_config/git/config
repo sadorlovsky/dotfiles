@@ -121,3 +121,12 @@
 	lg = log --graph --abbrev-commit --decorate --format=format:'%C(bold blue)%h%C(reset) %C(dim white)%an%C(reset) %C(green)(%ar)%C(reset)%C(auto)%d%C(reset) %s'
 	# Files changed in the last commit / working tree.
 	root = rev-parse --show-toplevel
+
+# --- Per-machine overrides (unmanaged) ---------------------------------------
+# Not tracked by chezmoi, and git silently skips it if it doesn't exist. The
+# place for one machine's extras — e.g. on the work account an
+# includeIf "gitdir:~/Projects/profit/" with the work ssh key and email —
+# without creating a ~/.gitconfig that would shadow this file. Kept last so
+# its values win.
+[include]
+	path = ~/.config/git/local

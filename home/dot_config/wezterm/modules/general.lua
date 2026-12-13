@@ -15,11 +15,13 @@ function M.apply(config)
     config.default_cursor_style = "SteadyBar"
     -- config.macos_window_background_blur = 50
 
-    -- Fonts: load ~/Library/Fonts directly. On a fresh macOS install the
-    -- system font locator didn't list the Homebrew-cask fonts there (Fairfax
-    -- Hax, JetBrains Mono), so wezterm fell back to its built-ins. Fonts in
-    -- font_dirs are parsed by wezterm itself and take precedence.
-    config.font_dirs = { wezterm.home_dir .. "/Library/Fonts" }
+    -- Fonts: load the font folders directly. On a fresh macOS install the
+    -- system font locator didn't list the Homebrew-cask fonts (Fairfax Hax,
+    -- JetBrains Mono), so wezterm fell back to its built-ins. Fonts in
+    -- font_dirs are parsed by wezterm itself and take precedence. The casks
+    -- install into /Library/Fonts (shared by all accounts); ~/Library/Fonts
+    -- covers older per-user installs.
+    config.font_dirs = { "/Library/Fonts", wezterm.home_dir .. "/Library/Fonts" }
 
     -- Rendering / performance
     config.front_end = "WebGpu" -- Metal on macOS; revert to "OpenGL" if anything looks off

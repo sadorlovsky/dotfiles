@@ -9,6 +9,17 @@ if ! command -v brew >/dev/null 2>&1; then
     exit 0
 fi
 
+# Homebrew has a single owner. On a second account of a shared Mac (e.g. a work
+# profile) installing would fail on permissions; the owner's run already put
+# binaries, apps (/Applications) and fonts (/Library/Fonts) where every account
+# sees them. So skip here — package changes get applied from the owner account.
+# (Owner, not writability: the prefix is group-writable by every admin account.)
+brew_owner="$(stat -f %Su "$(brew --prefix)")"
+if [ "$brew_owner" != "$(id -un)" ]; then
+    echo "Homebrew belongs to '$brew_owner' — skipping package install for this account." >&2
+    exit 0
+fi
+
 # zsh-ai ships from a third-party tap. Homebrew 6+ refuses to load formulae
 # from untrusted taps when HOMEBREW_REQUIRE_TAP_TRUST is set, so tap and trust
 # it explicitly before the bundle runs.
@@ -63,7 +74,9 @@ cask "codex"              # OpenAI Codex CLI
 cask "chatgpt"            # ChatGPT desktop app
 
 # Fonts — Fairfax Hax (bundled in the Fairfax family) is the WezTerm UI font;
-# JetBrains Mono is the WezTerm text font.
-cask "font-fairfax"
-cask "font-jetbrains-mono"
+# JetBrains Mono is the WezTerm text font. Installed system-wide into
+# /Library/Fonts (not the default ~/Library/Fonts) so every account on the Mac
+# gets them, not only the Homebrew owner.
+cask "font-fairfax", args: { fontdir: "/Library/Fonts" }
+cask "font-jetbrains-mono", args: { fontdir: "/Library/Fonts" }
 BREWFILE

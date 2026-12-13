@@ -101,6 +101,15 @@ first — hence the two passes. A plain `chezmoi apply` on a fresh machine does
 error, and `.local/share/claude-skills` sorts before `.ssh`. If you're stuck
 there, run `chezmoi apply --exclude=externals` once, then `chezmoi apply`.
 
+### A second account on the same Mac
+
+Homebrew has one owner — whichever account ran the one-liner first. Running it
+again from another account (say, a work profile) applies the dotfiles but installs
+nothing: the scripts see that Homebrew isn't theirs and skip. Everything they'd
+install is already shared — binaries, `/Applications`, and the fonts, which go to
+`/Library/Fonts`. To add packages, change the Brewfile and `chezmoi apply` from the
+owner account. Machine-specific git settings go in `~/.config/git/local`.
+
 ### Prefer to do it by hand?
 
 ```sh

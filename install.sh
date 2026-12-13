@@ -33,29 +33,48 @@ if ! xcode-select -p >/dev/null 2>&1; then
 fi
 
 # --- 2. Homebrew -------------------------------------------------------------
-if ! command -v brew >/dev/null 2>&1; then
+# Load an existing Homebrew into THIS shell first (Apple Silicon vs Intel
+# prefix). On a second macOS account Homebrew is already installed by another
+# user but not on this account's PATH yet — installing again would fail.
+load_brew() {
+    for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+        if [ -x "$b" ]; then eval "$("$b" shellenv)"; return 0; fi
+    done
+    return 1
+}
+if ! load_brew; then
     info "Installing Homebrew…"
     # NONINTERACTIVE makes the installer use `sudo -n`, which can't prompt and
     # aborts with "Insufficient permissions" — so cache the password up front.
     sudo -v || die "Homebrew needs sudo — run this as an Administrator."
     NONINTERACTIVE=1 /bin/bash -c \
         "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    load_brew || die "Homebrew installed but 'brew' is not on PATH."
 fi
-# Load brew into THIS shell (Apple Silicon vs Intel prefix).
-if [ -x /opt/homebrew/bin/brew ]; then
-    eval "$(/opt/homebrew/bin/brew shellenv)"
-elif [ -x /usr/local/bin/brew ]; then
-    eval "$(/usr/local/bin/brew shellenv)"
-fi
-command -v brew >/dev/null 2>&1 || die "Homebrew installed but 'brew' is not on PATH."
+
+# Homebrew has a single owner. On a shared Mac (a personal + a work account)
+# only the owner installs; binaries in the prefix, apps in /Applications and
+# fonts in /Library/Fonts are visible to every account anyway.
+BREW_OWNER="$(stat -f %Su "$(brew --prefix)")"
+# Compare owners rather than test writability: Homebrew's installer makes the
+# prefix group-writable by `admin`, so it is writable from every admin account.
+if [ "$BREW_OWNER" = "$(id -un)" ]; then BREW_IS_MINE=1; else BREW_IS_MINE=0; fi
 
 # --- 3. Bootstrap tools needed before the first apply ------------------------
 # chezmoi drives everything; age + 1Password CLI are needed to fetch and use the
 # encryption key. The rest of the Brewfile is installed by chezmoi during apply.
-info "Installing bootstrap tools (chezmoi, age, 1Password CLI)…"
-brew install chezmoi age 1password-cli
-info "Installing the 1Password app…"
-brew install --cask 1password || warn "Could not install the 1Password app cask (already present?)."
+if [ "$BREW_IS_MINE" = 1 ]; then
+    info "Installing bootstrap tools (chezmoi, age, 1Password CLI)…"
+    brew install chezmoi age 1password-cli
+    info "Installing the 1Password app…"
+    brew install --cask 1password || warn "Could not install the 1Password app cask (already present?)."
+else
+    warn "Homebrew belongs to '$BREW_OWNER' — not installing anything from this account."
+    for t in chezmoi age op; do
+        command -v "$t" >/dev/null 2>&1 \
+            || die "'$t' is missing — run this script from '$BREW_OWNER' first."
+    done
+fi
 
 # --- 4. 1Password sign-in (needed to fetch the age key + render secrets) ------
 # `op whoami` only reports an existing session — it never triggers the Touch ID

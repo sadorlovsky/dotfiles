@@ -109,7 +109,19 @@ Those `ControlPath`s need `~/.ssh/control/` to exist — ssh creates the sockets
 
 **New-machine bootstrap.** The one-liner in `README.md` runs `install.sh` (repo
 root, outside the source root), which sequences Xcode CLT → Homebrew → chezmoi +
-age + 1Password (CLI + app) → `op` sign-in → `chezmoi init --apply sadorlovsky`.
+age + 1Password (CLI + app) → `op` sign-in → `chezmoi init sadorlovsky` →
+`chezmoi apply --exclude=externals` → `chezmoi apply` (the two passes are explained
+under the externals note above).
+
+**Shared Mac, one Homebrew owner.** On a Mac with a personal and a work account,
+Homebrew belongs to whichever account bootstrapped first. Both `install.sh` and
+`run_onchange_before_install-packages.sh` detect a non-owner (by comparing the prefix's
+owner — not writability, since the installer makes it group-writable by `admin`) and skip installing instead of failing: binaries in the prefix and
+apps in `/Applications` are already shared, and the font casks install into
+`/Library/Fonts` (`args: { fontdir: ... }`) for the same reason. Package changes are
+applied from the owner account. Per-machine git extras (the work account's
+`includeIf` for the work ssh key) go in the unmanaged `~/.config/git/local`, which
+`dot_config/git/config` includes last — never in a `~/.gitconfig`.
 
 The age key no longer needs to be provisioned by hand: **`run_before_00-fetch-age-key.sh.tmpl`**
 fetches it from 1Password (`chezmoi-age-key`, Private vault) on the first apply,
