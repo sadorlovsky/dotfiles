@@ -15,9 +15,10 @@ pull.args = ["--ff-only"]
 # a repo checked out as skills/<repo>/<skill>/SKILL.md would be invisible.
 # Each skill is symlinked into place from dot_claude/skills/ instead.
 #
-# Over ssh, so it needs a working GitHub key at apply time. On a brand-new
-# machine the first apply installs the ssh config and this clone fails; the
-# second one succeeds. refreshPeriod means updates land within a week —
+# Over ssh, so it needs a working GitHub key at apply time — and ~/.ssh/config
+# must already be in place, but this target sorts before .ssh and chezmoi stops
+# at the first error. On a brand-new machine, apply with --exclude=externals
+# first (install.sh does), then a plain apply clones it. refreshPeriod means updates land within a week —
 # `chezmoi apply --refresh-externals` to pull them now.
 [".local/share/claude-skills"]
 type = "git-repo"

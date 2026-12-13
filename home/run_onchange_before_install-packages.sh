@@ -36,6 +36,7 @@ brew "age"                # decrypts encrypted_ source files (e.g. ~/.ssh/config
 brew "mise"
 brew "uv"                 # Python runtimes + `uv tool install` shims in ~/.local/bin
 brew "gh"                 # GitHub CLI
+brew "mactop"             # Apple Silicon top: CPU/GPU/power/temps/fans, sudoless
 brew "zsh-autosuggestions"
 brew "zsh-syntax-highlighting"
 brew "zsh-history-substring-search"
@@ -53,6 +54,13 @@ cask "1password-cli"
 
 # Apps
 cask "raycast"            # launcher / clipboard history; replaces Spotlight
+cask "stats"              # menu bar monitor: CPU/GPU/mem/net/sensors/fans
+
+# AI
+cask "claude"             # Claude desktop app
+cask "claude-code"        # Claude Code CLI (update with `brew upgrade`)
+cask "codex"              # OpenAI Codex CLI
+cask "chatgpt"            # ChatGPT desktop app
 
 # Fonts — Fairfax Hax (bundled in the Fairfax family) is the WezTerm UI font;
 # JetBrains Mono is the WezTerm text font.

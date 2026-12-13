@@ -38,6 +38,10 @@ local function save_theme(name)
 end
 
 -- ----------------------------------------------------------------------------
+-- Fairfax Hax ships its upright face as weight 500 ("Medium") — checked in the
+-- 2026-09-21 font-fairfax cask; asking for "Regular" (400) makes wezterm
+-- reject it and fall back, so every non-bold Fairfax Hax request below says "Medium".
+--
 -- Themes: each entry bundles the "appearance" bits (scheme, font, size,
 -- background, tab bar colors). Switch between them at runtime via the picker.
 -- ----------------------------------------------------------------------------
@@ -48,7 +52,7 @@ local themes = {
         name = "Synthwave",
         color_scheme = "Nord (Gogh)",
         font = wezterm.font_with_fallback({
-            { family = "Fairfax Hax", weight = "Regular" },
+            { family = "Fairfax Hax", weight = "Medium" },
             "JetBrains Mono",
         }),
         font_size = 18,
@@ -117,7 +121,7 @@ local themes = {
         name = "Hackerman",
         color_scheme = "Nord (Gogh)",
         font = wezterm.font_with_fallback({
-            { family = "Fairfax Hax", weight = "Regular" },
+            { family = "Fairfax Hax", weight = "Medium" },
             "JetBrains Mono",
         }),
         font_size = 18,
@@ -189,7 +193,7 @@ local themes = {
         color_scheme = "Tokyo Night",
         font = wezterm.font_with_fallback({
             "JetBrains Mono",
-            "Fairfax Hax",
+            { family = "Fairfax Hax", weight = "Medium" },
         }),
         font_size = 15,
         -- Solid color so it fully overrides the synthwave image when swapping.
@@ -234,7 +238,7 @@ local themes = {
         window_frame = {
             font = wezterm.font_with_fallback({
                 "JetBrains Mono",
-                "Fairfax Hax",
+                { family = "Fairfax Hax", weight = "Medium" },
             }),
             font_size = 16,
             active_titlebar_bg = "#1a1b26",
@@ -254,7 +258,7 @@ local themes = {
             Dark = {
                 color_scheme = "Catppuccin Mocha",
                 font = wezterm.font_with_fallback({
-                    { family = "Fairfax Hax", weight = "Regular" },
+                    { family = "Fairfax Hax", weight = "Medium" },
                     "JetBrains Mono",
                 }),
                 font_size = 18,
@@ -309,7 +313,7 @@ local themes = {
             Light = {
                 color_scheme = "Catppuccin Latte",
                 font = wezterm.font_with_fallback({
-                    { family = "Fairfax Hax", weight = "Regular" },
+                    { family = "Fairfax Hax", weight = "Medium" },
                     "JetBrains Mono",
                 }),
                 font_size = 18,

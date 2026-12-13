@@ -77,15 +77,17 @@ sh -c "$(curl -fsLS https://dotfiles.orlovsky.dev)"
 1. **Xcode Command Line Tools** → **Homebrew** (installs each only if missing).
 2. **chezmoi + age + 1Password CLI/app** — the tools needed before the first apply.
 3. Pauses until you **sign in to 1Password** (enable *Settings → Developer →
-   Integrate with 1Password CLI*, then unlock). This is the one unavoidable
-   manual step — it backs both the age key and `secrets.zsh`.
-4. **`chezmoi init --apply sadorlovsky`**, which then:
+   Integrate with 1Password CLI* and set up the *SSH Agent*, then unlock). This
+   is the one unavoidable manual step — it backs the age key, `secrets.zsh` and
+   the ssh key the private skills repo is cloned with.
+4. **`chezmoi init sadorlovsky`** + **`chezmoi apply --exclude=externals`**, which:
    - fetches the **age key** from 1Password (`chezmoi-age-key`, Private vault) via
      a `run_before` script — needed to decrypt `~/.ssh/config`;
    - **installs every Homebrew package + font** (`run_onchange` → `brew bundle`);
-   - **clones the externals** — `fzf-tab` and the private personal
-     Claude Code skills repo (`.chezmoiexternal.toml`);
+   - writes `~/.ssh/config`, which pins the GitHub key;
    - points `ZDOTDIR` at `~/.config/zsh` via the managed `~/.zshenv`.
+5. **`chezmoi apply`** — **clones the externals**: `fzf-tab` and the private
+   personal Claude Code skills repo (`.chezmoiexternal.toml`).
 
 Re-running the one-liner (or `chezmoi apply`) is safe — every step skips work
 already done.
@@ -93,9 +95,11 @@ already done.
 Keep 1Password **unlocked** for a full apply: rendering `secrets.zsh` goes
 through the app. If the app isn't running, `.chezmoiignore` skips that one file
 instead of hanging the apply, leaving any previously rendered copy in place.
-The skills external is cloned over SSH, so on a brand-new machine it fails on
-the first apply (the ssh config lands in the same run) and succeeds on the
-second.
+The skills external is cloned over SSH, so it needs `~/.ssh/config` in place
+first — hence the two passes. A plain `chezmoi apply` on a fresh machine does
+*not* fix itself on re-run: chezmoi applies in path order and stops at the first
+error, and `.local/share/claude-skills` sorts before `.ssh`. If you're stuck
+there, run `chezmoi apply --exclude=externals` once, then `chezmoi apply`.
 
 ### Prefer to do it by hand?
 

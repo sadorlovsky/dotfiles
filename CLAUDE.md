@@ -69,7 +69,7 @@ There is no build/lint/test suite. After editing, run `chezmoi diff` (or `chezmo
 
 **No plugin manager.** Plugins come from Homebrew (sourced from `$BREW_PREFIX/share/...`), except fzf-tab, which chezmoi clones via `.chezmoiexternal.toml` into `~/.local/share/zsh/plugins/`.
 
-**Two externals, both git repos** (`.chezmoiexternal.toml`): fzf-tab, and the personal Claude Code skills repo cloned to `~/.local/share/claude-skills`. The skills repo is private and pulled over SSH, so the *first* apply on a new machine fails that clone (the ssh config lands in the same run) and the second succeeds. Both refresh weekly; `chezmoi apply --refresh-externals` pulls now.
+**Two externals, both git repos** (`.chezmoiexternal.toml`): fzf-tab, and the personal Claude Code skills repo cloned to `~/.local/share/claude-skills`. The skills repo is private and pulled over SSH, so it needs `~/.ssh/config` (which pins the GitHub key — without it the 1Password agent offers whichever key comes first and GitHub may accept the wrong account) before it can clone. A plain re-run does *not* recover on a fresh machine: chezmoi applies in path order and stops at the first error, and `.local/share/claude-skills` sorts before `.ssh`, so the ssh config is never written. `install.sh` therefore applies in two passes: `chezmoi apply --exclude=externals`, then `chezmoi apply`. Both refresh weekly; `chezmoi apply --refresh-externals` pulls now.
 
 **Packages are declared inline in `run_onchange_before_install-packages.sh`** as a heredoc Brewfile. To add a dependency, add a `brew "..."`/`cask "..."` line there — chezmoi hashes the script's contents, so the change itself triggers `brew bundle` on the next apply.
 
