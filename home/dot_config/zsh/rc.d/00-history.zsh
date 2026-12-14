@@ -3,6 +3,9 @@
 # =========================================================
 
 HISTFILE="$XDG_STATE_HOME/zsh/history"
+# zsh creates the file but never its directory; on a fresh account the XDG
+# state dir doesn't exist yet and every write fails with "locking failed".
+[[ -d ${HISTFILE:h} ]] || mkdir -p ${HISTFILE:h}
 HISTSIZE=100000
 SAVEHIST=100000
 
