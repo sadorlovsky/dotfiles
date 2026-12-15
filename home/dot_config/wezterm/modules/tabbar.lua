@@ -5,7 +5,7 @@
 --                   (slant dividers, clock, leader/mode indicator, arabic
 --                    numerals, superscript pane count) — matches the old
 --                    unmanaged ~/.wezterm.lua look.
---   * everything else (Synthwave family) -> built-in fancy tab bar, styled per
+--   * everything else (Hackerman) -> built-in fancy tab bar, styled per
 --                    theme via colors.tab_bar + window_frame.
 --
 -- WHY a build-time branch and not a runtime toggle:
@@ -13,13 +13,13 @@
 --   GLOBAL format-tab-title / update-status handlers via wezterm.on at config
 --   load. window:set_config_overrides (the picker path) cannot un/re-register
 --   those handlers, and format-tab-title is consulted by BOTH bar styles — so a
---   loaded plugin would corrupt the Synthwave fancy bar. The plugin is
+--   loaded plugin would corrupt the Hackerman fancy bar. The plugin is
 --   therefore loaded ONLY when the active theme is "Clean".
 --
---   Consequence: crossing the Clean<->Synthwave boundary needs a fresh Lua
+--   Consequence: crossing the Clean<->Hackerman boundary needs a fresh Lua
 --   state, i.e. a full config reload. modules/theme.lua's apply_theme triggers
 --   ReloadConfiguration automatically on that crossing (a brief one-frame
---   flash). Switches WITHIN the Synthwave/minimal family never reload.
+--   flash). Switches between fancy-bar themes never reload.
 -- ============================================================================
 
 local wezterm = require("wezterm")
@@ -35,6 +35,7 @@ function M.apply(config, active_theme_name)
 
     if active_theme_name == "Clean" then
         config.use_fancy_tab_bar = false
+        config.window_decorations = "TITLE|RESIZE" -- native macOS title bar
         -- The plugin colours its bar from the active color_scheme (Tokyo Night
         -- for Clean); each theme's colors.tab_bar becomes cosmetic here.
         -- First run clones the plugin repo from GitHub (needs network once).
@@ -72,7 +73,13 @@ function M.apply(config, active_theme_name)
         })
     else
         config.use_fancy_tab_bar = true
-        config.tab_bar_at_bottom = true
+        -- Title bar drawn by wezterm itself: the macOS traffic lights sit inside
+        -- the fancy tab bar, painted in the theme's window_frame colour. The
+        -- native TITLE bar can't be themed (macOS 27 draws it as translucent
+        -- glass), so the bar must be on top and always visible to host them.
+        config.window_decorations = "INTEGRATED_BUTTONS|RESIZE"
+        config.tab_bar_at_bottom = false
+        config.hide_tab_bar_if_only_one_tab = false
     end
 end
 

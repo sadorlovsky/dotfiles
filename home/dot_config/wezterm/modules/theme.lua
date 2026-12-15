@@ -47,76 +47,7 @@ end
 -- ----------------------------------------------------------------------------
 
 local themes = {
-    -- The original synthwave look, extracted verbatim.
-    {
-        name = "Synthwave",
-        color_scheme = "Nord (Gogh)",
-        font = wezterm.font_with_fallback({
-            { family = "Fairfax Hax", weight = "Medium" },
-            "JetBrains Mono",
-        }),
-        font_size = 18,
-        background = {
-            {
-                source = {
-                    File = wezterm.config_dir .. "/synthwave-calm.png",
-                },
-                width = "100%",
-                height = "100%",
-                hsb = { brightness = 0.6 },
-            },
-            {
-                source = {
-                    Color = "#0c0016",
-                },
-                width = "100%",
-                height = "100%",
-                opacity = 0.78,
-            },
-        },
-        colors = {
-            tab_bar = {
-                background = "#14001a",
-                inactive_tab_edge = "none",
-                active_tab = {
-                    bg_color = "#14001a",
-                    fg_color = "#c77dff",
-                    intensity = "Bold",
-                    italic = false,
-                },
-                inactive_tab = {
-                    bg_color = "#14001a",
-                    fg_color = "#6a3a8a",
-                    italic = false,
-                },
-                inactive_tab_hover = {
-                    bg_color = "#14001a",
-                    fg_color = "#e0aaff",
-                    italic = false,
-                },
-                new_tab = {
-                    bg_color = "#14001a",
-                    fg_color = "#6a3a8a",
-                },
-                new_tab_hover = {
-                    bg_color = "#14001a",
-                    fg_color = "#e0aaff",
-                },
-            },
-        },
-        -- Only used when use_fancy_tab_bar = true; harmless otherwise.
-        window_frame = {
-            font = wezterm.font_with_fallback({
-                { family = "Fairfax Hax", weight = "Bold" },
-                "JetBrains Mono",
-            }),
-            font_size = 18,
-            active_titlebar_bg = "#14001a",
-            inactive_titlebar_bg = "#14001a",
-        },
-    },
-
-    -- Same as Synthwave, but with the Kung Fury "Hackerman" background image.
+    -- Kung Fury "Hackerman" background image over a dark purple tint.
     {
         name = "Hackerman",
         color_scheme = "Nord (Gogh)",
@@ -196,7 +127,7 @@ local themes = {
             { family = "Fairfax Hax", weight = "Medium" },
         }),
         font_size = 15,
-        -- Solid color so it fully overrides the synthwave image when swapping.
+        -- Solid color so it fully overrides the Hackerman image when swapping.
         background = {
             {
                 source = { Color = "#1a1b26" },
@@ -245,130 +176,9 @@ local themes = {
             inactive_titlebar_bg = "#1a1b26",
         },
     },
-
-    -- Minimal synthwave: solid background, no image, no transparency. A single
-    -- "auto" theme (auto = true) — one picker entry — whose palette follows the
-    -- OS light/dark setting. theme_overrides() resolves variants[appearance] at
-    -- apply time, so the Dark/Light faces never appear as separate choices.
-    {
-        name = "Synthwave Minimal",
-        auto = true,
-        variants = {
-            -- DARK face.
-            Dark = {
-                color_scheme = "Catppuccin Mocha",
-                font = wezterm.font_with_fallback({
-                    { family = "Fairfax Hax", weight = "Medium" },
-                    "JetBrains Mono",
-                }),
-                font_size = 18,
-                background = {
-                    {
-                        source = { Color = "#1e1e2e" },
-                        width = "100%",
-                        height = "100%",
-                    },
-                },
-                colors = {
-                    tab_bar = {
-                        background = "#181825",
-                        inactive_tab_edge = "none",
-                        active_tab = {
-                            bg_color = "#181825",
-                            fg_color = "#cba6f7",
-                            intensity = "Bold",
-                            italic = false,
-                        },
-                        inactive_tab = {
-                            bg_color = "#181825",
-                            fg_color = "#6c7086",
-                            italic = false,
-                        },
-                        inactive_tab_hover = {
-                            bg_color = "#181825",
-                            fg_color = "#f5c2e7",
-                            italic = false,
-                        },
-                        new_tab = {
-                            bg_color = "#181825",
-                            fg_color = "#6c7086",
-                        },
-                        new_tab_hover = {
-                            bg_color = "#181825",
-                            fg_color = "#f5c2e7",
-                        },
-                    },
-                },
-                window_frame = {
-                    font = wezterm.font_with_fallback({
-                        { family = "Fairfax Hax", weight = "Bold" },
-                        "JetBrains Mono",
-                    }),
-                    font_size = 18,
-                    active_titlebar_bg = "#181825",
-                    inactive_titlebar_bg = "#181825",
-                },
-            },
-            -- LIGHT face.
-            Light = {
-                color_scheme = "Catppuccin Latte",
-                font = wezterm.font_with_fallback({
-                    { family = "Fairfax Hax", weight = "Medium" },
-                    "JetBrains Mono",
-                }),
-                font_size = 18,
-                background = {
-                    {
-                        source = { Color = "#eff1f5" },
-                        width = "100%",
-                        height = "100%",
-                    },
-                },
-                colors = {
-                    tab_bar = {
-                        background = "#e6e9ef",
-                        inactive_tab_edge = "none",
-                        active_tab = {
-                            bg_color = "#e6e9ef",
-                            fg_color = "#8839ef",
-                            intensity = "Bold",
-                            italic = false,
-                        },
-                        inactive_tab = {
-                            bg_color = "#e6e9ef",
-                            fg_color = "#8c8fa1",
-                            italic = false,
-                        },
-                        inactive_tab_hover = {
-                            bg_color = "#e6e9ef",
-                            fg_color = "#ea76cb",
-                            italic = false,
-                        },
-                        new_tab = {
-                            bg_color = "#e6e9ef",
-                            fg_color = "#8c8fa1",
-                        },
-                        new_tab_hover = {
-                            bg_color = "#e6e9ef",
-                            fg_color = "#ea76cb",
-                        },
-                    },
-                },
-                window_frame = {
-                    font = wezterm.font_with_fallback({
-                        { family = "Fairfax Hax", weight = "Bold" },
-                        "JetBrains Mono",
-                    }),
-                    font_size = 18,
-                    active_titlebar_bg = "#e6e9ef",
-                    inactive_titlebar_bg = "#e6e9ef",
-                },
-            },
-        },
-    },
 }
 
-local DEFAULT_THEME = "Synthwave"
+local DEFAULT_THEME = "Hackerman"
 
 -- Build a lookup + turn a theme into a table of config overrides.
 local themes_by_name = {}

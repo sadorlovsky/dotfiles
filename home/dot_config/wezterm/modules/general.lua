@@ -11,7 +11,7 @@ local M = {}
 function M.apply(config)
     config.automatically_reload_config = true
     config.window_close_confirmation = "NeverPrompt"
-    config.window_decorations = "RESIZE"
+    -- window_decorations is set per tab-bar system in modules/tabbar.lua.
     config.default_cursor_style = "SteadyBar"
     -- config.macos_window_background_blur = 50
 
