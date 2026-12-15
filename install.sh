@@ -108,5 +108,15 @@ fi
 info "Initializing dotfiles with chezmoi…"
 chezmoi init "$GITHUB_USER"
 chezmoi apply --exclude=externals
+
+# `chezmoi init <user>` clones over HTTPS (works before any SSH key exists), but
+# pushing over HTTPS then asks for a GitHub username. Now that ~/.ssh/config
+# pins the GitHub key, point origin at SSH so pushes use the 1Password key.
+HTTPS_URL="https://github.com/$GITHUB_USER/dotfiles.git"
+if [ "$(chezmoi git -- remote get-url origin)" = "$HTTPS_URL" ]; then
+    info "Switching the dotfiles remote to SSH…"
+    chezmoi git -- remote set-url origin "git@github.com:$GITHUB_USER/dotfiles.git"
+fi
+
 info "Cloning externals (needs the 1Password SSH Agent)…"
 exec chezmoi apply
