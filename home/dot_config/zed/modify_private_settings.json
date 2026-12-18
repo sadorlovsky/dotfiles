@@ -1,0 +1,5 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* ~/.config/zed/settings.json — Zed rewrites it from its UI, so only the
+       keys in .chezmoidata/zed.json are enforced (shared, then .profile);
+       everything else is left to Zed. See .chezmoitemplates/json-overlay. */ -}}
+{{- includeTemplate "json-overlay" (dict "stdin" .chezmoi.stdin "layers" (list .zed.shared (get .zed .profile | default dict))) -}}

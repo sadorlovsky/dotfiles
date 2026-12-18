@@ -1,0 +1,25 @@
+-- ============================================================================
+-- Per-account overrides. Rendered by chezmoi from modules/profile.lua.tmpl:
+-- M.name is the chezmoi `profile` (personal or work). Put only
+-- what must differ between the accounts here; shared config stays in the
+-- other modules. Applied after them, so it wins.
+--
+-- For throwaway tweaks on one account, use ~/.config/wezterm/local.lua
+-- (unmanaged, loaded last by wezterm.lua) instead of editing this file.
+-- ============================================================================
+
+local wezterm = require("wezterm")
+
+local M = {}
+
+M.name = {{ .profile | quote }}
+
+function M.apply(config)
+    if M.name == "work" then
+        -- work-only overrides go here
+    else
+        -- personal-only overrides go here
+    end
+end
+
+return M

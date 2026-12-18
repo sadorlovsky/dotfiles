@@ -1,0 +1,27 @@
+{{- /*
+  json-overlay — shared body of the modify_ templates for app-owned JSON
+  configs (Zed, T3 Code, ...). Those apps rewrite their own settings file
+  from the UI, so we never manage the file whole: we read the current target
+  (.stdin), deep-merge each of .layers over it in order (shared, then the
+  profile layer), and keep every key we don't claim.
+
+  Input: dict "stdin" .chezmoi.stdin "layers" (list <map> <map> ...)
+
+  - stdin may be JSONC (Zed keeps comments and trailing commas): fromJsonc.
+  - Empty stdin (fresh account, no file yet) starts from {}.
+  - If the merge changes nothing, the original text is emitted verbatim, so
+    the app's own formatting (and Zed's comments) survives and `chezmoi
+    status` stays quiet. Only a real change is re-serialised — then comments
+    are dropped and keys come out sorted.
+  - Layer maps are deepCopy'd because mergeOverwrite mutates its arguments.
+*/ -}}
+{{- $raw := .stdin | default "" -}}
+{{- $cur := dict -}}
+{{- if trim $raw }}{{ $cur = $raw | fromJsonc }}{{ end -}}
+{{- $before := toJson $cur -}}
+{{- range .layers }}{{ $cur = mergeOverwrite $cur (deepCopy .) }}{{ end -}}
+{{- if and (trim $raw) (eq (toJson $cur) $before) -}}
+{{ $raw }}
+{{- else -}}
+{{ toPrettyJson $cur }}
+{{ end -}}

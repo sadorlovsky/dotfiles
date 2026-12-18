@@ -20,6 +20,9 @@ Managed with [chezmoi](https://www.chezmoi.io/).
 | `~/.config/starship.toml` | Starship prompt |
 | `~/.config/git/config` | Global git config (XDG; there is intentionally no `~/.gitconfig`) |
 | `~/.config/helix/` | Helix (`$EDITOR`) config, per-language overrides, transparent theme |
+| `~/.config/zed/settings.json` | Zed: shared + per-profile keys merged in (`.chezmoidata/zed.json`); the rest stays Zed's |
+| `~/.t3/userdata/client-settings.json` | T3 Code UI preferences, merged the same way (`.chezmoidata/t3.json`) |
+| `~/.config/tinycast/scripts/` | Tinycast script commands (work-only ones gated by profile) |
 | `~/.claude/` | Claude Code: global `CLAUDE.md`, statusline, `settings.json` patch, personal skills |
 | `~/.ssh/config` | Age-encrypted in the repo — hostnames stay out of a public repo |
 
@@ -109,6 +112,13 @@ nothing: the scripts see that Homebrew isn't theirs and skip. Everything they'd
 install is already shared — binaries, `/Applications`, and the fonts, which go to
 `/Library/Fonts`. To add packages, change the Brewfile and `chezmoi apply` from the
 owner account. Machine-specific git settings go in `~/.config/git/local`.
+
+Each account gets a `profile` (`personal` or `work`, asked once by `chezmoi init`) that
+templates and `.chezmoiignore` branch on. App settings layer **shared → profile →
+local**: shared and per-profile values live in `home/.chezmoidata/` (Zed, T3 Code)
+and `modules/profile.lua.tmpl` (WezTerm); anything you change in an app's UI, or
+put in `~/.config/wezterm/local.lua`, stays on that account. Move changes between
+accounts with `git push` from one and `chezmoi update` in the other.
 
 ### Prefer to do it by hand?
 

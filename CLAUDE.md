@@ -123,6 +123,33 @@ applied from the owner account. Per-machine git extras (the work account's
 `includeIf` for the work ssh key) go in the unmanaged `~/.config/git/local`, which
 `dot_config/git/config` includes last — never in a `~/.gitconfig`.
 
+**Per-account layers: shared → profile → local.** `.chezmoi.toml.tmpl` derives
+`.profile` (`personal` / `work`) via `promptChoiceOnce` — asked once by `chezmoi init`, never derived from the account name, which would publish it
+and exposes it in `[data]`; editing that block needs `chezmoi init` in each
+account, since the rendered config isn't regenerated on apply. Three layers:
+1. **Shared** — plain source files, and the `shared` key in `.chezmoidata/<app>.json`.
+2. **Profile** — `{{ if eq .profile "work" }}` in templates, the `work` / `personal`
+   keys in `.chezmoidata/<app>.json`, and work-only files gated in `.chezmoiignore`.
+3. **Local** — unmanaged, never in the repo: `~/.config/git/local`,
+   `~/.config/wezterm/local.lua` (loaded last by `wezterm.lua` if present, same
+   `M.apply(config)` contract), and any key an app writes that we don't claim.
+
+WezTerm's profile layer is `modules/profile.lua.tmpl` (applied after the other
+modules). **App-owned JSON configs** — Zed (`~/.config/zed/settings.json`) and
+T3 Code (`~/.t3/userdata/client-settings.json`) — are rewritten by the apps
+from their UI, so they are `modify_` templates (`chezmoi:modify-template`) that
+call `.chezmoitemplates/json-overlay`: parse the current file as JSONC, deep-merge
+`shared` then the profile layer over it, keep every other key. When the merge
+changes nothing the original text is passed through verbatim (comments and the
+app's formatting survive, `chezmoi status` stays quiet); a real change re-emits
+pretty, key-sorted JSON without comments. Consequences: a setting changed in an
+app's UI stays on that account until its key is copied into `.chezmoidata/`;
+removing a key from `.chezmoidata/` does not delete it from the target. Call the
+helper with `includeTemplate`, not `template` — the latter isn't defined inside
+modify-templates. T3's per-account state (onboarding, favorites, browser
+profiles, microphones) is deliberately left out of `.chezmoidata/t3.json`; quit
+T3 Code before applying a change there.
+
 The age key no longer needs to be provisioned by hand: **`run_before_00-fetch-age-key.sh.tmpl`**
 fetches it from 1Password (`chezmoi-age-key`, Private vault) on the first apply,
 before any `encrypted_` file is decrypted — chezmoi guarantees `run_before_`

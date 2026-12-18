@@ -26,3 +26,9 @@
 {{ if ne (output "sh" "-c" "pgrep -xq 1Password && echo ok || true" | trim) "ok" }}
 .config/zsh/secrets.zsh
 {{ end }}
+
+{{/* Work-only files: skipped on the personal account (.profile comes from
+     .chezmoi.toml.tmpl). */}}
+{{ if ne .profile "work" }}
+.config/tinycast/scripts/tracker.sh
+{{ end }}

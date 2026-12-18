@@ -1,0 +1,8 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /* ~/.t3/userdata/client-settings.json — T3 Code's UI preferences, which
+       the app rewrites whole. Only the keys in .chezmoidata/t3.json are
+       enforced (shared, then .profile); per-account state (onboarding,
+       favorites, browser profiles, microphones, ...) is deliberately not in
+       there. Quit T3 Code before applying a change: it may hold the old
+       values in memory and write them back. */ -}}
+{{- includeTemplate "json-overlay" (dict "stdin" .chezmoi.stdin "layers" (list .t3.clientSettings.shared (get .t3.clientSettings .profile | default dict))) -}}

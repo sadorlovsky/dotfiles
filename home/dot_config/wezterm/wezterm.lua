@@ -20,4 +20,20 @@ require("modules.theme").apply(config) -- computes the active theme; wires tabba
 -- ============================================================================
 -- require("snippets.panes_workspaces").apply(config)
 
+-- ============================================================================
+-- Account layers, applied last so they win: the chezmoi-rendered profile
+-- module (work / personal), then an optional unmanaged local.lua for
+-- per-account tweaks that should not reach the repo. local.lua uses the same
+-- M.apply(config) contract. Checked with io.open rather than pcall(require)
+-- so a syntax error in local.lua still surfaces instead of being swallowed.
+-- ============================================================================
+require("modules.profile").apply(config)
+
+local local_path = wezterm.config_dir .. "/local.lua"
+local local_file = io.open(local_path, "r")
+if local_file then
+    local_file:close()
+    require("local").apply(config)
+end
+
 return config

@@ -1,0 +1,23 @@
+{
+  "zed": {
+    "shared": {
+      "title_bar": {
+        "show": "always",
+        "show_menus": false,
+        "show_branch_status_icon": false,
+        "show_user_picture": false,
+        "show_user_menu": false,
+        "show_sign_in": false
+      },
+      "ui_font_size": 16,
+      "buffer_font_size": 15,
+      "theme": {
+        "mode": "system",
+        "light": "One Light",
+        "dark": "One Dark"
+      }
+    },
+    "work": {},
+    "personal": {}
+  }
+}

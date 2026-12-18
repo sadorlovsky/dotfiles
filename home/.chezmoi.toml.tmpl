@@ -1,4 +1,15 @@
+{{- /* Which account this is: "personal" or "work". One Mac carries both
+       accounts; they share one source of truth but diverge in places.
+       Templates gate on .profile; JSON app configs layer <app>.shared then
+       <app>.<profile> (see .chezmoidata/ and .chezmoitemplates/json-overlay).
+       Asked once by `chezmoi init` and remembered in the rendered config —
+       deliberately not derived from the account name, which would put the
+       work account's name in this public repo. */ -}}
+{{- $profile := promptChoiceOnce . "profile" "Profile for this account" (list "personal" "work") "personal" -}}
 encryption = "age"
+
+[data]
+    profile = {{ $profile | quote }}
 
 [age]
     # Private identity lives only on disk + in 1Password ("chezmoi-age-key",
