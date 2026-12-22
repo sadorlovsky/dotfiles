@@ -130,6 +130,17 @@ cmd_check() {
     tmp=""
     trap 'rmdir "$lock" 2>/dev/null; [ -n "$tmp" ] && rm -rf "$tmp"' EXIT
 
+    # A "secrets left for a terminal" notice is settled once every
+    # 1Password-backed target has been written after it (by any apply).
+    if [ -f "$ACTION" ] && [ "$(jq -r .state "$ACTION" 2>/dev/null)" = needs-terminal ]; then
+        local f t settled=1
+        for f in $(grep -rl --include='*.tmpl' 'onepassword' "$(chezmoi source-path)" 2>/dev/null); do
+            t=$(chezmoi target-path "$f" 2>/dev/null) || continue
+            [ -n "$(find "$t" -newer "$ACTION" 2>/dev/null)" ] || settled=0
+        done
+        [ "$settled" = 1 ] && rm -f "$ACTION"
+    fi
+
     local error="" warnings="" src repo profile upstream remote rbranch url web=""
     local behind=0 ahead=0 dirty=0 commits="" drift="" incoming="" missing="" changes="" readdable=""
 
@@ -299,6 +310,35 @@ interactive() { [ -t 0 ] && [ -z "${DS_BACKGROUND:-}" ]; }
 
 repo_dir() { git -C "$(chezmoi source-path)" rev-parse --show-toplevel; }
 
+# 1Password: the CLI reaches the desktop app (and Touch ID) only from a
+# terminal. From the menu bar it fails ("No accounts configured for use with
+# 1Password CLI"), and chezmoi aborts the whole apply. So background chezmoi
+# runs with DOTFILES_STATUS=1, which makes .chezmoiignore skip the
+# onepasswordRead targets. A background update that pulled a change to one of
+# those templates says so (RC_NEEDS_TERMINAL) instead of claiming success.
+RC_NEEDS_TERMINAL=3
+
+bg_chezmoi() {
+    if interactive; then chezmoi "$@"; else DOTFILES_STATUS=1 chezmoi "$@"; fi
+}
+
+act_update() {
+    interactive && { chezmoi update -v; return; }
+    local repo src before rel need=""
+    repo=$(repo_dir) || return 1
+    before=$(git -C "$repo" rev-parse HEAD)
+    DOTFILES_STATUS=1 chezmoi update --no-tty || return
+    src=$(chezmoi source-path)
+    for f in $(grep -rl --include='*.tmpl' 'onepassword' "$src" 2>/dev/null); do
+        rel=${f#"$repo"/}
+        git -C "$repo" diff --quiet "$before" HEAD -- "$rel" || need="$need $rel"
+    done
+    if [ -n "$need" ]; then
+        echo "secrets left for a terminal apply:$need"
+        return $RC_NEEDS_TERMINAL
+    fi
+}
+
 # AppleScript string literal: backslashes and quotes escaped.
 as_quote() {
     local s=${1//\\/\\\\}
@@ -343,8 +383,12 @@ run_action() {
     rc=$?
     local new
     new=$(tail -n +"$((start + 1))" "$ACTION_LOG")
-    if printf '%s' "$new" | grep -q 'has changed since chezmoi last wrote it'; then
+    if [ $rc -eq "$RC_NEEDS_TERMINAL" ]; then
+        msg="A 1Password-backed template changed. Apply it in a terminal, where Touch ID works."
+    elif printf '%s' "$new" | grep -q 'has changed since chezmoi last wrote it'; then
         msg="A file was edited here. Pick Use Repo Version or Keep My Version for it in the menu."
+    elif printf '%s' "$new" | grep -q 'onepasswordRead'; then
+        msg="1Password can't be reached from the background. Apply in a terminal, where Touch ID works."
     else
         msg=$(printf '%s\n' "$new" | grep -v -e 'age: warning' -e '^=== ' -e '^\$ ' -e '^[[:space:]]*$' | tail -1)
     fi
@@ -352,6 +396,9 @@ run_action() {
     if [ $rc -eq 0 ]; then
         write_action "$title" ok ""
         notify "Dotfiles" "$title: done"
+    elif [ $rc -eq "$RC_NEEDS_TERMINAL" ]; then
+        write_action "$title" needs-terminal "$msg"
+        notify "Dotfiles — $title done, secrets left" "$msg"
     else
         write_action "$title" failed "$msg"
         notify "Dotfiles — $title failed" "$msg"
@@ -442,10 +489,10 @@ cmd_action() {
     local cmd=$1
     shift
     case "$cmd" in
-        update) run_action "Update" chezmoi update --no-tty ;;
-        use-repo) run_action "Use repo version" chezmoi apply --force --no-tty "$HOME/$1" ;;
+        update) run_action "Update" act_update ;;
+        use-repo) run_action "Use repo version" bg_chezmoi apply --force --no-tty "$HOME/$1" ;;
         keep-mine) run_action "Keep my version" chezmoi re-add --no-tty "$HOME/$1" ;;
-        run-scripts) run_action "Run scripts" chezmoi apply --no-tty --include scripts ;;
+        run-scripts) run_action "Run scripts" bg_chezmoi apply --no-tty --include scripts ;;
         install-packages) run_action "Install packages" brew bundle install --no-upgrade --file="$STATE_DIR/Brewfile" ;;
         push) run_action "Push" git -C "$(repo_dir)" push -q ;;
         commit) act_commit ;;

@@ -26,7 +26,10 @@
 
      DOTFILES_STATUS=1 is set by ~/.local/bin/dotfiles-status, which runs
      `chezmoi status` unattended (launchd): rendering secrets.zsh there would
-     raise a Touch ID prompt out of nowhere, so it skips the file too. */}}
+     raise a Touch ID prompt out of nowhere, so it skips the file too. Its menu-bar
+     actions set it as well: from the background the 1Password CLI can't
+     reach the app ("No accounts configured"), and the failed read would
+     abort the whole apply. */}}
 {{ if or (env "DOTFILES_STATUS") (ne (output "sh" "-c" "pgrep -xq 1Password && echo ok || true" | trim) "ok") }}
 .config/zsh/secrets.zsh
 {{ end }}

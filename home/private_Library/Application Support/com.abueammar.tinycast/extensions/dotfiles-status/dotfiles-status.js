@@ -47,6 +47,8 @@ function ago(iso) {
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+// Menus are as wide as their longest row; keep subtitles from stretching it.
+const short = (s, max = 70) => (s && s.length > max ? `${s.slice(0, max - 1)}…` : s || "");
 
 // Menu-bar face per status: icon, tint, short title.
 function face(state, stale, action) {
@@ -160,14 +162,28 @@ function actionRows(action) {
   if (action.state === "running") {
     return [h(MenuBarExtra.Item, { key: "action", title: `${action.name}…`, subtitle: `started ${ago(action.at)}`, icon: Icon.CircleProgress50 })];
   }
+  // Background actions can't reach 1Password; that one step stays listed
+  // until it's done, however long ago the update ran.
+  if (action.state === "needs-terminal") {
+    return [
+      h(MenuBarExtra.Item, {
+        key: "action",
+        title: "Apply Secrets in Terminal",
+        subtitle: `${action.name} left a 1Password template`,
+        tooltip: action.message,
+        icon: { source: Icon.Warning, tintColor: Color.Orange },
+        onAction: () => inTerminal("chezmoi apply -v && dotfiles-status check --no-fetch"),
+      }),
+    ];
+  }
   if (age > RECENT_MS) return [];
   if (action.state === "failed") {
     return [
       h(MenuBarExtra.Item, {
         key: "action",
         title: `${action.name} failed`,
-        subtitle: action.message,
-        tooltip: "Open the action log",
+        subtitle: short(action.message),
+        tooltip: `${action.message}\n\nClick to open the action log.`,
         icon: { source: Icon.XMarkCircle, tintColor: Color.Red },
         onAction: () => open(action.log),
       }),
