@@ -65,7 +65,6 @@ cask "1password-cli"
 
 # Apps
 cask "raycast"            # launcher / clipboard history; replaces Spotlight
-cask "stats"              # menu bar monitor: CPU/GPU/mem/net/sensors/fans
 
 # AI
 cask "claude"             # Claude desktop app
