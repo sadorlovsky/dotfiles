@@ -19,3 +19,14 @@ encryption = "age"
     identity = {{ printf "%s/.config/chezmoi/key.txt" .chezmoi.homeDir | quote }}
     # Public recipient — safe to commit; age recipients are meant to be public.
     recipient = "age1fz64kfh7mmu8csu0z2ywudjjxp6cp2d56dyqfsy72jwl5v0mudusvdmd02"
+
+# Re-check dotfiles-status right after an apply/update, so the menu bar and
+# prompt go green without waiting for the 15-minute LaunchAgent tick.
+# kickstart is async (the check waits out this chezmoi's state lock) and
+# fails harmlessly before the agent is first loaded.
+[hooks.apply.post]
+    command = "sh"
+    args = ["-c", "launchctl kickstart gui/$(id -u)/local.dotfiles-status >/dev/null 2>&1 || true"]
+[hooks.update.post]
+    command = "sh"
+    args = ["-c", "launchctl kickstart gui/$(id -u)/local.dotfiles-status >/dev/null 2>&1 || true"]

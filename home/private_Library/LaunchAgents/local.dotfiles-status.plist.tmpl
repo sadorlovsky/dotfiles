@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Checks whether this account's dotfiles match the remote every 15 minutes
+     (and at login); see ~/.local/bin/dotfiles-status. Loaded by
+     run_onchange_after_load-dotfiles-status-agent.sh whenever this changes. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.dotfiles-status</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{ .chezmoi.homeDir }}/.local/bin/dotfiles-status</string>
+        <string>check</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StartInterval</key>
+    <integer>900</integer>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>LowPriorityIO</key>
+    <true/>
+    <key>Nice</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/dotfiles-status.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{ .chezmoi.homeDir }}/Library/Logs/dotfiles-status.log</string>
+</dict>
+</plist>

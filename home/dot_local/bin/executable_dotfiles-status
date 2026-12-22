@@ -1,0 +1,263 @@
+#!/bin/bash
+# dotfiles-status — is this account's $HOME in sync with the dotfiles remote?
+#
+#   dotfiles-status [show]        print the last check, human-readable
+#   dotfiles-status check [--no-fetch]
+#                                 re-check and rewrite the state files
+#   dotfiles-status update        chezmoi update -v, then re-check
+#   dotfiles-status prompt        print the short prompt token (may be empty)
+#   dotfiles-status term <cmd>    run <cmd> in a new terminal window
+#
+# `check` runs from launchd every 15 minutes (Library/LaunchAgents/
+# local.dotfiles-status.plist) and from chezmoi's apply/update post-hooks. It
+# writes two files that every display reads instead of re-checking:
+#   ~/.cache/dotfiles-status/state.json   full state (Tinycast menu bar, `show`)
+#   ~/.cache/dotfiles-status/prompt       short token (starship custom.dotfiles)
+#
+# What it checks, per account (the chezmoi `profile` decides what applies):
+#   update    the remote has commits that would change files on THIS profile
+#             (rendered against origin's tree with this account's config)
+#   behind    the remote has commits, none of which touch this profile
+#   drift     `chezmoi status` is not clean: unapplied source or hand edits
+#   packages  the inline Brewfile in run_onchange_before_install-packages.sh
+#             has entries that aren't installed (outdated ones don't count)
+#   local     commits or edits in the source repo that aren't pushed yet
+#
+# Must never prompt: it runs unattended. So it fetches over anonymous HTTPS
+# (the repo is public) and sets DOTFILES_STATUS=1, which .chezmoiignore reads
+# to skip 1Password-backed targets — rendering those would ask for Touch ID.
+#
+# /bin/bash is 3.2 on macOS: no mapfile, no associative arrays.
+
+set -u
+
+STATE_DIR="$HOME/.cache/dotfiles-status" # fixed: launchd has no XDG_* vars
+STATE="$STATE_DIR/state.json"
+PROMPT_FILE="$STATE_DIR/prompt"
+LABEL="local.dotfiles-status"
+
+# launchd and app-spawned processes get a bare PATH.
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$HOME/.local/bin"
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_ANALYTICS=1
+export GIT_TERMINAL_PROMPT=0
+
+die() { echo "dotfiles-status: $*" >&2; exit 1; }
+
+# Non-empty lines of stdin as a JSON array of strings.
+json_lines() { jq -R -s 'split("\n") | map(select(length > 0))'; }
+
+# `chezmoi status` that never prompts, waiting out another chezmoi's state
+# lock (the apply/update post-hook kicks a check while chezmoi is exiting).
+# Extra args go before the subcommand (e.g. --source DIR).
+cz_status() {
+    local out err i
+    err="$STATE_DIR/chezmoi.err"
+    for i in 1 2 3 4 5 6; do
+        if out=$(DOTFILES_STATUS=1 chezmoi "$@" status --exclude externals 2>"$err"); then
+            printf '%s\n' "$out" | sed '/^$/d'
+            return 0
+        fi
+        grep -q 'persistent state lock' "$err" || break
+        sleep 3
+    done
+    sed 's/^/chezmoi: /' "$err" | grep -v 'age: warning' >&2
+    return 1
+}
+
+# Basenames of plain run_ scripts (not once/onchange): chezmoi status lists
+# them as pending ("R") on every call, so they are noise, not drift.
+always_run_scripts() {
+    find "$1" -name 'run_*' ! -name 'run_once_*' ! -name 'run_onchange_*' -type f 2>/dev/null |
+        sed -E 's#.*/##; s/^run_(before_|after_)?//; s/\.tmpl$//'
+}
+
+# Drop "R <always-run script>" lines from status output on stdin.
+filter_status() {
+    local skip="$1"
+    awk -v skip="$skip" '
+        BEGIN { n = split(skip, s, "\n"); for (i = 1; i <= n; i++) if (s[i] != "") ignore[s[i]] = 1 }
+        { path = substr($0, 4); base = path; sub(/.*\//, "", base)
+          if (substr($0, 2, 1) == "R" && (base in ignore)) next
+          print }'
+}
+
+# https URL for a GitHub remote, so fetching needs no ssh key or 1Password.
+https_url() {
+    case "$1" in
+        git@github.com:*) echo "https://github.com/${1#git@github.com:}" ;;
+        ssh://git@github.com/*) echo "https://github.com/${1#ssh://git@github.com/}" ;;
+        *) echo "$1" ;;
+    esac
+}
+
+cmd_check() {
+    local fetch=1
+    [ "${1:-}" = "--no-fetch" ] && fetch=0
+    mkdir -p "$STATE_DIR"
+
+    # One check at a time; a lock older than 10 minutes is from a dead run.
+    # lock/tmp are global: the EXIT trap runs after this function's locals are gone.
+    lock="$STATE_DIR/lock"
+    if ! mkdir "$lock" 2>/dev/null; then
+        if [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then
+            rmdir "$lock" 2>/dev/null; mkdir "$lock" 2>/dev/null || exit 0
+        else
+            exit 0
+        fi
+    fi
+    tmp=""
+    trap 'rmdir "$lock" 2>/dev/null; [ -n "$tmp" ] && rm -rf "$tmp"' EXIT
+
+    local error="" warnings="" src repo profile upstream remote rbranch url web=""
+    local behind=0 ahead=0 dirty=0 commits="" drift="" incoming="" missing=""
+
+    src=$(chezmoi source-path 2>/dev/null) || error="chezmoi source-path failed"
+    profile=$(chezmoi execute-template '{{ .profile }}' 2>/dev/null || echo "?")
+    if [ -z "$error" ]; then
+        repo=$(git -C "$src" rev-parse --show-toplevel 2>/dev/null) || error="source dir is not a git repo"
+    fi
+    if [ -z "$error" ]; then
+        upstream=$(git -C "$repo" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) ||
+            error="branch $(git -C "$repo" branch --show-current) has no upstream"
+    fi
+
+    if [ -z "$error" ]; then
+        remote=${upstream%%/*}
+        rbranch=${upstream#*/}
+        url=$(https_url "$(git -C "$repo" remote get-url "$remote")")
+        case "$url" in https://github.com/*) web="${url%.git}" ;; esac
+        if [ "$fetch" = 1 ]; then
+            GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" \
+                git -C "$repo" -c credential.helper= -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 \
+                fetch --quiet --no-tags "$url" "+refs/heads/$rbranch:refs/remotes/$remote/$rbranch" 2>"$STATE_DIR/fetch.err" ||
+                warnings="fetch failed (offline?): $(tail -1 "$STATE_DIR/fetch.err")"
+        fi
+        read -r behind ahead <<EOF
+$(git -C "$repo" rev-list --left-right --count '@{u}...HEAD')
+EOF
+        dirty=$(git -C "$repo" status --porcelain | wc -l | tr -d ' ')
+        commits=$(git -C "$repo" log --format='%h%x09%s' -n 20 'HEAD..@{u}')
+
+        local skip
+        skip=$(always_run_scripts "$src")
+        if drift=$(cz_status 2>>"$STATE_DIR/chezmoi.log"); then
+            drift=$(printf '%s\n' "$drift" | filter_status "$skip" | sort)
+        else
+            error="chezmoi status failed (see $STATE_DIR/chezmoi.err)"
+        fi
+
+        # Profile-aware incoming: render origin's tree with THIS account's
+        # config and keep only what the local tree doesn't already report.
+        if [ -z "$error" ] && [ "$behind" -gt 0 ]; then
+            tmp=$(mktemp -d "$STATE_DIR/remote.XXXXXX")
+            local rsrc="$tmp" rstatus
+            git -C "$repo" archive '@{u}' | tar -x -C "$tmp"
+            [ -f "$tmp/.chezmoiroot" ] && rsrc="$tmp/$(tr -d '[:space:]' <"$tmp/.chezmoiroot")"
+            if rstatus=$(cz_status --source "$rsrc" 2>>"$STATE_DIR/chezmoi.log"); then
+                rstatus=$(printf '%s\n' "$rstatus" | filter_status "$(always_run_scripts "$rsrc")" | sort)
+                incoming=$(comm -13 <(printf '%s\n' "$drift" | sed '/^$/d') <(printf '%s\n' "$rstatus" | sed '/^$/d'))
+            else
+                warnings="${warnings:+$warnings; }couldn't render the remote tree"
+                incoming="?? (unknown)"
+            fi
+        fi
+
+        # Packages: the Brewfile is a heredoc inside the install script.
+        local pkg_script="$src/run_onchange_before_install-packages.sh"
+        if [ -f "$pkg_script" ] && command -v brew >/dev/null; then
+            awk '/<<.BREWFILE.$/ { f = 1; next } /^BREWFILE$/ { f = 0 } f' "$pkg_script" >"$STATE_DIR/Brewfile"
+            missing=$(brew bundle check --verbose --no-upgrade --file="$STATE_DIR/Brewfile" 2>&1 |
+                sed -n 's/^→ \(.*\) needs to be installed.*/\1/p')
+        fi
+    fi
+
+    # Overall state, most urgent first.
+    local status n_incoming n_drift n_missing
+    n_incoming=$(printf '%s\n' "$incoming" | sed '/^$/d' | wc -l | tr -d ' ')
+    n_drift=$(printf '%s\n' "$drift" | sed '/^$/d' | wc -l | tr -d ' ')
+    n_missing=$(printf '%s\n' "$missing" | sed '/^$/d' | wc -l | tr -d ' ')
+    if [ -n "$error" ]; then status=error
+    elif [ "$n_incoming" -gt 0 ]; then status=update
+    elif [ "$n_drift" -gt 0 ]; then status=drift
+    elif [ "$n_missing" -gt 0 ]; then status=packages
+    elif [ "$ahead" -gt 0 ] || [ "$dirty" -gt 0 ]; then status=local
+    elif [ "$behind" -gt 0 ]; then status=behind
+    else status=ok
+    fi
+
+    # Prompt token: every problem, compact. "behind" alone stays quiet.
+    local prompt=""
+    [ -n "$error" ] && prompt="dotfiles?"
+    [ "$n_incoming" -gt 0 ] && prompt="$prompt ⇣$behind"
+    [ "$n_drift" -gt 0 ] && prompt="$prompt ±$n_drift"
+    [ "$n_missing" -gt 0 ] && prompt="$prompt brew-$n_missing"
+    { [ "$ahead" -gt 0 ] || [ "$dirty" -gt 0 ]; } && prompt="$prompt ⇡"
+    prompt=${prompt# }
+
+    local brew_owner shared_brew=false
+    if command -v brew >/dev/null; then
+        brew_owner=$(stat -f %Su "$(brew --prefix)")
+        [ "$brew_owner" != "$(id -un)" ] && shared_brew=true
+    fi
+
+    jq -n \
+        --arg status "$status" \
+        --arg checked_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        --arg profile "$profile" \
+        --arg error "$error" \
+        --arg warning "$warnings" \
+        --arg web "$web" \
+        --argjson fetched "$([ "$fetch" = 1 ] && echo true || echo false)" \
+        --argjson behind "${behind:-0}" --argjson ahead "${ahead:-0}" --argjson dirty "${dirty:-0}" \
+        --argjson shared_brew "$shared_brew" \
+        --argjson commits "$(printf '%s\n' "$commits" | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {sha: .[0], subject: (.[1:] | join("\t"))})')" \
+        --argjson incoming "$(printf '%s\n' "$incoming" | json_lines)" \
+        --argjson drift "$(printf '%s\n' "$drift" | json_lines)" \
+        --argjson missing "$(printf '%s\n' "$missing" | json_lines)" \
+        '{status: $status, checked_at: $checked_at, fetched: $fetched, profile: $profile,
+          error: $error, warning: $warning, repo_url: $web,
+          behind: $behind, ahead: $ahead, dirty: $dirty,
+          commits: $commits, incoming: $incoming, drift: $drift,
+          packages_missing: $missing, shared_brew: $shared_brew}' >"$STATE.tmp" &&
+        mv "$STATE.tmp" "$STATE"
+    printf '%s' "$prompt" >"$PROMPT_FILE.tmp" && mv "$PROMPT_FILE.tmp" "$PROMPT_FILE"
+}
+
+cmd_show() {
+    [ -f "$STATE" ] || die "no state yet — run: dotfiles-status check"
+    jq -r '
+        def section(t; xs): if (xs | length) > 0 then "\n\(t):\n" + (xs | map("  " + .) | join("\n")) else "" end;
+        "dotfiles: \(.status)   profile: \(.profile)   checked: \(.checked_at)"
+        + (if .error != "" then "\nerror: \(.error)" else "" end)
+        + (if .warning != "" then "\nwarning: \(.warning)" else "" end)
+        + "\nremote: \(.behind) behind, \(.ahead) ahead, \(.dirty) uncommitted"
+        + section("incoming commits"; .commits | map("\(.sha) \(.subject)"))
+        + section("update would change"; .incoming)
+        + section("drift (chezmoi status)"; .drift)
+        + section("missing packages" + (if .shared_brew then " (Homebrew belongs to another account — install there)" else "" end); .packages_missing)
+    ' "$STATE"
+}
+
+# Run a shell command in a new terminal window that stays open afterwards.
+cmd_term() {
+    local cmd="$*" wez=/Applications/WezTerm.app
+    if [ -d "$wez" ]; then
+        # `start` hands the window to a running WezTerm, or becomes the GUI.
+        open -na "$wez" --args start --cwd "$HOME" -- /bin/zsh -lic "$cmd; exec zsh -l"
+    else
+        local escaped=${cmd//\\/\\\\}
+        escaped=${escaped//\"/\\\"}
+        osascript -e "tell application \"Terminal\" to do script \"$escaped\"" -e 'tell application "Terminal" to activate' >/dev/null
+    fi
+}
+
+case "${1:-show}" in
+    check) shift; cmd_check "$@" ;;
+    show) cmd_show ;;
+    update) chezmoi update -v; rc=$?; cmd_check --no-fetch; cmd_show; exit $rc ;;
+    prompt) [ -f "$PROMPT_FILE" ] && cat "$PROMPT_FILE" ;;
+    term) shift; cmd_term "$@" ;;
+    kick) launchctl kickstart "gui/$(id -u)/$LABEL" ;;
+    -h|--help|help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) die "unknown command: $1 (try --help)" ;;
+esac

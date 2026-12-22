@@ -27,6 +27,7 @@ $scala\
 [](fg:#86BBD8 bg:#06969A)\
 $docker_context\
 [](fg:#06969A bg:#33658A)\
+${custom.dotfiles}\
 $time\
 [ ](fg:#33658A)\
 """
@@ -166,3 +167,13 @@ disabled = false
 time_format = "%R" # Hour:Minute Format
 style = "fg:#ffffff bg:#33658A"
 format = '[ ♥ $time ]($style)'
+
+# Dotfiles sync state for this account (⇣ update waiting, ± drift, brew-N
+# missing packages, ⇡ unpushed). Written by ~/.local/bin/dotfiles-status;
+# reading a file keeps the prompt free of git/chezmoi calls. Empty = in sync.
+[custom.dotfiles]
+command = "cat ~/.cache/dotfiles-status/prompt"
+when = "test -s ~/.cache/dotfiles-status/prompt"
+shell = ["sh"]
+style = "fg:#FFD166 bg:#33658A"
+format = '[ $output]($style)'

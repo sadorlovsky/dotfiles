@@ -22,8 +22,12 @@
      ends in onepasswordRead's authorization timeout and aborts apply.
      That state is not cheaply detectable: any probe able to see it is the
      same call as the real read and hangs identically. Unlock 1Password
-     before a full apply. */}}
-{{ if ne (output "sh" "-c" "pgrep -xq 1Password && echo ok || true" | trim) "ok" }}
+     before a full apply.
+
+     DOTFILES_STATUS=1 is set by ~/.local/bin/dotfiles-status, which runs
+     `chezmoi status` unattended (launchd): rendering secrets.zsh there would
+     raise a Touch ID prompt out of nowhere, so it skips the file too. */}}
+{{ if or (env "DOTFILES_STATUS") (ne (output "sh" "-c" "pgrep -xq 1Password && echo ok || true" | trim) "ok") }}
 .config/zsh/secrets.zsh
 {{ end }}
 

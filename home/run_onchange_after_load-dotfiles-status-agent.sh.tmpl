@@ -1,0 +1,19 @@
+#!/bin/bash
+# (Re)load the dotfiles-status LaunchAgent. run_onchange_: the hash below
+# changes with the plist, so editing it reloads the agent on the next apply.
+# plist: {{ include "private_Library/LaunchAgents/local.dotfiles-status.plist.tmpl" | sha256sum }}
+set -eu
+
+[ "$(uname)" = Darwin ] || exit 0
+
+label=local.dotfiles-status
+domain="gui/$(id -u)"
+plist="$HOME/Library/LaunchAgents/$label.plist"
+
+launchctl bootout "$domain/$label" 2>/dev/null || true
+# bootout returns before the job is gone; bootstrap fails (EIO) until it is.
+for _ in 1 2 3 4 5; do
+    launchctl bootstrap "$domain" "$plist" 2>/dev/null && exit 0
+    sleep 1
+done
+launchctl bootstrap "$domain" "$plist"

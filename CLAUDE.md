@@ -150,6 +150,42 @@ modify-templates. T3's per-account state (onboarding, favorites, browser
 profiles, microphones) is deliberately left out of `.chezmoidata/t3.json`; quit
 T3 Code before applying a change there.
 
+**Sync indicator: is this account up to date with the remote?** `dot_local/bin/executable_dotfiles-status`
+does the checking. Everything else only reads its output files:
+- The `check` command fetches the remote over anonymous HTTPS, so no ssh key or
+  1Password is needed. It then reports:
+  - **update:** what `chezmoi update` would change on *this* profile. It
+    renders `git archive @{u}` with this account's config and drops what local
+    `chezmoi status` already shows, so a work-only commit does not light up
+    the personal account.
+  - **drift:** local `chezmoi status`. Plain `run_` scripts are filtered out,
+    because they are pending forever.
+  - **packages:** `brew bundle check --no-upgrade` against the heredoc
+    Brewfile.
+  - **local:** unpushed or uncommitted source changes.
+- The results go to `~/.cache/dotfiles-status/{state.json,prompt}`.
+- `check` runs every 15 minutes from `private_Library/LaunchAgents/local.dotfiles-status.plist.tmpl`.
+  `run_onchange_after_load-dotfiles-status-agent.sh.tmpl` reloads that agent
+  whenever the plist changes.
+- It also runs right after `apply`/`update`: the `[hooks.*.post]` in
+  `.chezmoi.toml.tmpl` kickstart the agent. That needs `chezmoi init` once per
+  account.
+
+It must never prompt, so it runs chezmoi with `DOTFILES_STATUS=1`, and
+`.chezmoiignore` then skips `secrets.zsh`. A plain `chezmoi status` renders
+`onepasswordRead`, which raises Touch ID or hangs for a minute.
+
+The results are shown in two places:
+- **Prompt:** starship `[custom.dotfiles]`, which `cat`s the prompt file.
+- **Tinycast menu-bar extension:** `private_Library/Application Support/com.abueammar.tinycast/extensions/dotfiles-status/`.
+  It uses Raycast's layout: `package.json` plus a hand-written CommonJS
+  `<command>.js`. There is no JSX and no `ray build`; Tinycast provides `react`
+  and `@raycast/api`. Tinycast rescans that folder at launch and when its
+  Settings open. Extensions must be enabled in Tinycast (it asks for consent,
+  default off), and the command has to be run once to appear in the menu bar.
+
+`private_Library` matters: a plain `Library` would make chezmoi chmod `~/Library` from 700 to 755.
+
 The age key no longer needs to be provisioned by hand: **`run_before_00-fetch-age-key.sh.tmpl`**
 fetches it from 1Password (`chezmoi-age-key`, Private vault) on the first apply,
 before any `encrypted_` file is decrypted — chezmoi guarantees `run_before_`
