@@ -70,8 +70,31 @@ function rows(items, render) {
   return shown;
 }
 
-// "MM .config/foo" → ".config/foo"
+// A `chezmoi status` line is "XY path". X: what changed in $HOME since chezmoi
+// last wrote it; Y: what apply would do now. Codes: A added, D deleted,
+// M modified, R script run.
 const statusPath = (line) => line.slice(3);
+
+function describeStatus(line) {
+  const editedHere = line[0] === "M" || line[0] === "D";
+  switch (line[1]) {
+    case "R":
+      return "script will run";
+    case "A":
+      return "will be created";
+    case "D":
+      return "will be deleted";
+    case "M":
+      return editedHere ? "edited here, apply overwrites it" : "will be updated";
+    default:
+      return editedHere ? "edited here" : "changed";
+  }
+}
+
+// A status line as a menu row: the path as title, what it means as subtitle.
+function statusRow(line, extra) {
+  return h(MenuBarExtra.Item, { key: line, title: statusPath(line), subtitle: describeStatus(line), ...extra });
+}
 
 function Command() {
   const state = readState();
@@ -105,7 +128,7 @@ function Command() {
           ),
           state.incoming.length > 0
             ? h(MenuBarExtra.Submenu, { key: "incoming", title: `Update changes ${plural(state.incoming.length, "target")}`, icon: Icon.Document },
-                ...rows(state.incoming, (line) => h(MenuBarExtra.Item, { key: line, title: line })))
+                ...rows(state.incoming, (line) => statusRow(line)))
             : null,
         ),
       );
@@ -115,11 +138,11 @@ function Command() {
       sections.push(
         h(MenuBarExtra.Section, { key: "drift", title: `Drift · ${plural(state.drift.length, "target")}` },
           ...rows(state.drift, (line) =>
-            h(MenuBarExtra.Item, {
-              key: line,
-              title: line,
+            statusRow(line, {
               tooltip: "Open chezmoi diff for this target",
-              onAction: () => inTerminal(`chezmoi diff ~/'${statusPath(line).replace(/'/g, "'\\''")}'`),
+              // A script's "path" is just its name, not a target chezmoi diff accepts.
+              onAction: () =>
+                inTerminal(line[1] === "R" ? "chezmoi diff" : `chezmoi diff ~/'${statusPath(line).replace(/'/g, "'\\''")}'`),
             }),
           ),
         ),
