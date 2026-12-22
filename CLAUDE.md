@@ -183,6 +183,23 @@ The results are shown in two places:
   and `@raycast/api`. Tinycast rescans that folder at launch and when its
   Settings open. Extensions must be enabled in Tinycast (it asks for consent,
   default off), and the command has to be run once to appear in the menu bar.
+  Tinycast has announced that its next update removes Raycast extensions; the
+  planned replacement is a SwiftBar plugin over the same files.
+
+The menu's buttons are `dotfiles-status` actions: `update`, `use-repo`/`keep-mine <target>`,
+`run-scripts`, `install-packages`, `commit`, `push`, `discard`. The menu runs
+them as `dotfiles-status bg <action>`, which detaches so a long `chezmoi
+update` can't block or time out the menu. Detached actions:
+- run chezmoi with `--no-tty`, so where chezmoi would ask (a target edited
+  by hand) it fails and leaves the file alone;
+- ask for a commit message or a confirmation through an AppleScript dialog;
+- report through a notification and `~/.cache/dotfiles-status/action.json`,
+  which the menu shows;
+- log to `~/Library/Logs/dotfiles-status-actions.log`.
+
+`discard` uses `git stash`, so `chezmoi git -- stash pop` brings changes back.
+Run from a terminal, the same actions talk to the terminal instead. All the
+logic stays in the script, so moving the menu off Tinycast keeps the buttons.
 
 `private_Library` matters: a plain `Library` would make chezmoi chmod `~/Library` from 700 to 755.
 
