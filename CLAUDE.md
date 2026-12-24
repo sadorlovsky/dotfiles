@@ -185,7 +185,10 @@ The results are shown in two places:
   at `~/.config/swiftbar`. Setting it before the first launch skips the
   folder prompt. `private_Library/LaunchAgents/local.swiftbar.plist` starts
   SwiftBar at login on every account. Never give a menu item `shortcut=`:
-  SwiftBar registers those as global hotkeys. This replaced a Tinycast
+  SwiftBar registers those as global hotkeys. The menu is a to-do list: one
+  row per thing to do, clicking it does it, and the number in the menu bar is
+  how many rows there are. Details and rare commands go under More; keep new
+  ones there. This replaced a Tinycast
   (Raycast-API) extension, because Tinycast is dropping Raycast extensions;
   `.chezmoiremove` deletes the old one.
 
