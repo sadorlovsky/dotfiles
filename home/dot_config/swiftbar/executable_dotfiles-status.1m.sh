@@ -7,7 +7,7 @@
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideLastUpdated>true</swiftbar.hideLastUpdated>
 # <swiftbar.hideDisablePlugin>true</swiftbar.hideDisablePlugin>
-# <swiftbar.hideSwiftBar>true</swiftbar.hideSwiftBar>
+# <swiftbar.hideSwiftBar>false</swiftbar.hideSwiftBar>
 #
 # SwiftBar plugin: renders ~/.cache/dotfiles-status/state.json and action.json
 # and turns rows into buttons. All logic lives in ~/.local/bin/dotfiles-status;
