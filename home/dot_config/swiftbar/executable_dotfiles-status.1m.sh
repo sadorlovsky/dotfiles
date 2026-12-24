@@ -51,6 +51,9 @@ def clean: tostring | gsub("[\r\n]+"; " ") | gsub("\\|"; "¦") | sub("^-+"; "");
 def q: "\"" + (tostring | gsub("[\r\n]+"; " ") | gsub("\""; "\u0027")) + "\"";
 # User-provided text: no :emoji: or :sf.symbol: substitution.
 def plain: "symbolize=false emojize=false";
+# Tint for an sfimage. sfcolor only colors :symbols: inside the title; sfimage
+# takes its color from sfconfig (base64 JSON), one color for light and dark.
+def sfc($c): "sfconfig=" + ({renderingMode: "Palette", colors: [$c]} | tojson | @base64);
 
 def item($title; $params): ($title | clean) + (if $params == "" then "" else " | " + $params end);
 def run($args): "bash=\($tool | q) " + ([$args | to_entries[] | "param\(.key + 1)=\(.value | q)"] | join(" ")) + " terminal=false";
@@ -60,7 +63,7 @@ def rows(f): (.[:MAX][] | f), (if length > MAX then "… \(length - MAX) more" e
 def busy: $action != null and $action.state == "running";
 def act($params): if busy then "" else $params end;
 
-# The menu-bar face: SF Symbol, tint (light,dark), count.
+# The menu-bar face: SF Symbol, tint, count.
 def face:
   if busy then {sf: "arrow.triangle.2.circlepath", tip: "\($action.name)…"}
   elif $state == null then {sf: "questionmark.circle", tip: "dotfiles-status has not run yet"}
@@ -68,9 +71,9 @@ def face:
   else {
     error: {sf: "xmark.circle", color: "#FF3B30", tip: $state.error},
     update: {sf: "arrow.down.circle", color: "#FF9500", title: $state.behind, tip: "\(plural($state.behind; "commit")) to pull"},
-    drift: {sf: "exclamationmark.triangle", color: "#B8860B,#FFD60A", title: ($state.drift | length), tip: "chezmoi status is not clean"},
-    packages: {sf: "shippingbox", color: "#B8860B,#FFD60A", title: ($state.packages_missing | length), tip: "Brewfile packages missing"},
-    local: {sf: "arrow.up.circle", color: "#007AFF,#0A84FF", tip: "Source repo has changes not pushed"}
+    drift: {sf: "exclamationmark.triangle", color: "#FFCC00", title: ($state.drift | length), tip: "chezmoi status is not clean"},
+    packages: {sf: "shippingbox", color: "#FFCC00", title: ($state.packages_missing | length), tip: "Brewfile packages missing"},
+    local: {sf: "arrow.up.circle", color: "#0A84FF", tip: "Source repo has changes not pushed"}
   }[$state.status] // {sf: "checkmark.circle", tip: "Dotfiles up to date"}
   end;
 
@@ -112,11 +115,11 @@ def action_rows:
   # Background actions cannot reach 1Password; that step stays listed until
   # it is done, however long ago the update ran.
   elif $action.state == "needs-terminal" then
-    item("Apply Secrets in Terminal"; "sfimage=exclamationmark.triangle sfcolor=#FF9500 tooltip=\($action.message | q) " + run(["apply-secrets"]))
+    item("Apply Secrets in Terminal"; "sfimage=exclamationmark.triangle " + sfc("#FF9500") + " tooltip=\($action.message | q) " + run(["apply-secrets"]))
   elif ($action.at | age) > RECENT then empty
   elif $action.state == "failed" then
     item("\($action.name) failed: \($action.message)";
-         "sfimage=xmark.circle sfcolor=#FF3B30 length=70 tooltip=\(($action.message + " — click to open the action log") | q) " + plain
+         "sfimage=xmark.circle " + sfc("#FF3B30") + " length=70 tooltip=\(($action.message + " — click to open the action log") | q) " + plain
          + " bash=/usr/bin/open param1=\($log | q) terminal=false")
   else item("\($action.name): done (\($action.at | ago))"; "sfimage=checkmark.circle")
   end;
@@ -180,6 +183,6 @@ def sections:
 
 face as $f
 | item(($f.title // "") | tostring;
-       "sfimage=\($f.sf)" + (if $f.color then " sfcolor=\($f.color)" else "" end) + " tooltip=\($f.tip | q) dropdown=false"),
+       "sfimage=\($f.sf)" + (if $f.color then " " + sfc($f.color) else "" end) + " tooltip=\($f.tip | q) dropdown=false"),
   ([sections] | map(join("\n")) | map("---\n" + .) | join("\n"))
 '
