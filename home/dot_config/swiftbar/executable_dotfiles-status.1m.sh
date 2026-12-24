@@ -16,10 +16,9 @@
 # asks SwiftBar to redraw (swiftbar://refreshplugin) whenever it rewrites a
 # state file; the 1m in the file name keeps the "checked N min ago" text fresh.
 #
-# The menu is a to-do list: one row per thing to do, and the row does it. The
-# number in the menu bar is how many rows there are. Details and rarely used
-# commands go under More. SwiftBar's own items are hidden; Option-click shows
-# them.
+# The menu is a to-do list: one row per thing to do, and the row does it.
+# Details and rarely used commands go under More. SwiftBar's own items are
+# hidden; Option-click shows them.
 #
 # Output format: header line (the menu bar), `---`, then one menu item per
 # line as `title | key=value …`; `--` prefixes submenu items. Items without
@@ -29,12 +28,14 @@
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 CACHE="$HOME/.cache/dotfiles-status"
 TOOL="$HOME/.local/bin/dotfiles-status"
+ICONS="$HOME/.local/share/dotfiles-status/icons.json" # drawn by tools/dotfiles-status-icons.swift in the repo
 
-read_json() { [ -s "$CACHE/$1" ] && jq -c . "$CACHE/$1" 2>/dev/null || echo null; }
+read_json() { [ -s "$1" ] && jq -c . "$1" 2>/dev/null || echo null; }
 
 jq -nr \
-    --argjson state "$(read_json state.json)" \
-    --argjson action "$(read_json action.json)" \
+    --argjson state "$(read_json "$CACHE/state.json")" \
+    --argjson action "$(read_json "$CACHE/action.json")" \
+    --argjson icons "$(read_json "$ICONS")" \
     --argjson now "$(date +%s)" \
     --arg tool "$TOOL" \
     --arg log "$HOME/Library/Logs/dotfiles-status-actions.log" '
@@ -127,19 +128,26 @@ def tasks:
        else empty end)
   end;
 
-# The menu-bar face: SF Symbol and tint by status. The count is added below.
+# The menu-bar face: which icon, by status. The base (a tilde for $HOME) never
+# changes; the badge in its corner is the status.
 def face:
-  if busy then {sf: "arrow.triangle.2.circlepath", tip: "\($action.name)…"}
-  elif $state == null then {sf: "questionmark.circle", tip: "dotfiles-status has not run yet"}
-  elif ($state.checked_at | age) > STALE then {sf: "clock", color: "#8E8E93", tip: "Last check \($state.checked_at | ago)"}
+  if busy then {icon: "busy", tip: "\($action.name)…"}
+  elif $state == null then {icon: "unknown", tip: "dotfiles-status has not run yet"}
+  elif ($state.checked_at | age) > STALE then {icon: "stale", tip: "Last check \($state.checked_at | ago)"}
   else {
-    error: {sf: "xmark.circle", color: "#FF3B30", tip: $state.error},
-    update: {sf: "arrow.down.circle", color: "#FF9500", count: true, tip: "Dotfiles update available"},
-    drift: {sf: "exclamationmark.triangle", color: "#FFCC00", count: true, tip: "This Mac differs from the dotfiles repo"},
-    packages: {sf: "shippingbox", color: "#FFCC00", count: true, tip: "Brewfile packages missing"},
-    local: {sf: "arrow.up.circle", color: "#0A84FF", count: true, tip: "Dotfiles changes not pushed"}
-  }[$state.status] // {sf: "checkmark.circle", tip: "Dotfiles up to date"}
+    error: {icon: "error", tip: $state.error},
+    update: {icon: "update", tip: "Dotfiles update available"},
+    drift: {icon: "drift", tip: "This Mac differs from the dotfiles repo"},
+    packages: {icon: "packages", tip: "Brewfile packages missing"},
+    local: {icon: "local", tip: "Dotfiles changes not pushed"}
+  }[$state.status] // {icon: "ok", tip: "Dotfiles up to date"}
   end;
+# SwiftBar takes the light-bar image first. Empty without icons.json.
+def image($name):
+  $icons[$name]
+  | if . == null then ""
+    elif .template then "templateImage=\(.template | q) "
+    else "image=\("\(.on_light),\(.on_dark)" | q) " end;
 
 # What is going on, above the to-do rows. Usually nothing.
 def notices:
@@ -184,8 +192,9 @@ def more:
 face as $f
 | [tasks] as $tasks
 | [notices] as $notices
-| item(if $f.count and ($tasks | length) > 0 then ($tasks | length | tostring) else "" end;
-       "sfimage=\($f.sf)" + (if $f.color then " " + sfc($f.color) else "" end) + " tooltip=\($f.tip | q) dropdown=false"),
+| image($f.icon) as $image
+| item(if $image == "" then "~" else "" end;
+       $image + "tooltip=\($f.tip | q) dropdown=false"),
   "---",
   $notices[],
   $tasks[:MAX][][],
