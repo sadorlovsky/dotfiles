@@ -4,3 +4,6 @@
 # line). Supports templates. One target path per line, e.g.:
 #   .config/zsh/rc.d/99-old-topic.zsh
 #   .config/some-retired-tool
+# The Tinycast menu-bar extension, replaced by the SwiftBar plugin
+# (.config/swiftbar/dotfiles-status.1m.sh).
+Library/Application Support/com.abueammar.tinycast/extensions/dotfiles-status

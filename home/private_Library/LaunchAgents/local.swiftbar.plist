@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Starts SwiftBar (the dotfiles-status menu) at login, on every account,
+     without ticking "Launch at Login" in its settings by hand. launchd loads
+     every plist in ~/Library/LaunchAgents at login; `open -a` on a running
+     SwiftBar is a no-op, so the setting being on as well does no harm. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.swiftbar</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/open</string>
+        <string>-g</string>
+        <string>-a</string>
+        <string>SwiftBar</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+</dict>
+</plist>

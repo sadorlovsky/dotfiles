@@ -7,6 +7,9 @@
 #   dotfiles-status update        chezmoi update -v, then re-check
 #   dotfiles-status prompt        print the short prompt token (may be empty)
 #   dotfiles-status term <cmd>    run <cmd> in a new terminal window
+#   dotfiles-status diff [target] chezmoi diff in a new terminal window
+#   dotfiles-status apply-secrets chezmoi apply in a new terminal window, where
+#                                 1Password (Touch ID) works
 #
 # Actions (the menu bar's buttons; prefix with `bg` to detach the action from
 # the caller, which is how the menu bar runs them):
@@ -27,7 +30,7 @@
 # `check` runs from launchd every 15 minutes (Library/LaunchAgents/
 # local.dotfiles-status.plist) and from chezmoi's apply/update post-hooks. It
 # writes two files that every display reads instead of re-checking:
-#   ~/.cache/dotfiles-status/state.json   full state (Tinycast menu bar, `show`)
+#   ~/.cache/dotfiles-status/state.json   full state (SwiftBar menu, `show`)
 #   ~/.cache/dotfiles-status/prompt       short token (starship custom.dotfiles)
 #
 # What it checks, per account (the chezmoi `profile` decides what applies):
@@ -60,6 +63,13 @@ export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1 HOMEBREW_NO_ANALYTICS=1
 export GIT_TERMINAL_PROMPT=0
 
 die() { echo "dotfiles-status: $*" >&2; exit 1; }
+
+# SwiftBar re-runs its plugin every minute anyway; this redraws the menu bar
+# as soon as a state file changes.
+refresh_menu() {
+    pgrep -xq SwiftBar && open -g "swiftbar://refreshplugin?name=dotfiles-status" >/dev/null 2>&1
+    return 0
+}
 
 # git quotes porcelain paths that contain spaces: XY "a b" -> XY a b
 unquote_porcelain() { sed -E 's/^(..) "(.*)"$/\1 \2/'; }
@@ -271,6 +281,7 @@ EOF
           packages_missing: $missing, shared_brew: $shared_brew}' >"$STATE.tmp" &&
         mv "$STATE.tmp" "$STATE"
     printf '%s' "$prompt" >"$PROMPT_FILE.tmp" && mv "$PROMPT_FILE.tmp" "$PROMPT_FILE"
+    refresh_menu
 }
 
 cmd_show() {
@@ -355,6 +366,7 @@ write_action() { # <name> <running|ok|failed> <message>
         --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         '{name: $name, state: $state, message: $message, at: $at, log: $log}' >"$ACTION.tmp" &&
         mv "$ACTION.tmp" "$ACTION"
+    refresh_menu
 }
 
 # run_action <title> <command...>: in a terminal just run it; otherwise one at
@@ -520,6 +532,10 @@ case "${1:-show}" in
         ;;
     prompt) [ -f "$PROMPT_FILE" ] && cat "$PROMPT_FILE" ;;
     term) shift; cmd_term "$@" ;;
+    diff)
+        if [ -n "${2:-}" ]; then cmd_term "chezmoi diff $(printf '%q' "$HOME/$2")"; else cmd_term "chezmoi diff"; fi
+        ;;
+    apply-secrets) cmd_term "chezmoi apply -v && dotfiles-status check --no-fetch" ;;
     kick) launchctl kickstart "gui/$(id -u)/$LABEL" ;;
     -h|--help|help) awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//' ;;
     *) die "unknown command: $1 (try --help)" ;;

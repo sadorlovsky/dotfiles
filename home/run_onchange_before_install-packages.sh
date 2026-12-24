@@ -65,6 +65,7 @@ cask "1password-cli"
 
 # Apps
 cask "raycast"            # launcher / clipboard history; replaces Spotlight
+cask "swiftbar"           # menu bar plugins in ~/.config/swiftbar (dotfiles-status)
 
 # AI
 cask "claude"             # Claude desktop app

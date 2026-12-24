@@ -177,14 +177,17 @@ It must never prompt, so it runs chezmoi with `DOTFILES_STATUS=1`, and
 
 The results are shown in two places:
 - **Prompt:** starship `[custom.dotfiles]`, which `cat`s the prompt file.
-- **Tinycast menu-bar extension:** `private_Library/Application Support/com.abueammar.tinycast/extensions/dotfiles-status/`.
-  It uses Raycast's layout: `package.json` plus a hand-written CommonJS
-  `<command>.js`. There is no JSX and no `ray build`; Tinycast provides `react`
-  and `@raycast/api`. Tinycast rescans that folder at launch and when its
-  Settings open. Extensions must be enabled in Tinycast (it asks for consent,
-  default off), and the command has to be run once to appear in the menu bar.
-  Tinycast has announced that its next update removes Raycast extensions; the
-  planned replacement is a SwiftBar plugin over the same files.
+- **Menu bar:** a SwiftBar plugin, `dot_config/swiftbar/executable_dotfiles-status.1m.sh`
+  (bash + jq). It only reads `state.json` and `action.json` and prints SwiftBar
+  markup, so the `1m` interval is cheap. The script redraws it immediately on
+  every state change via `swiftbar://refreshplugin?name=dotfiles-status`.
+  `run_onchange_after_configure-swiftbar.sh` points SwiftBar's `PluginDirectory`
+  at `~/.config/swiftbar`. Setting it before the first launch skips the
+  folder prompt. `private_Library/LaunchAgents/local.swiftbar.plist` starts
+  SwiftBar at login on every account. Never give a menu item `shortcut=`:
+  SwiftBar registers those as global hotkeys. This replaced a Tinycast
+  (Raycast-API) extension, because Tinycast is dropping Raycast extensions;
+  `.chezmoiremove` deletes the old one.
 
 The menu's buttons are `dotfiles-status` actions: `update`, `use-repo`/`keep-mine <target>`,
 `run-scripts`, `install-packages`, `commit`, `push`, `discard`. The menu runs
@@ -197,9 +200,12 @@ update` can't block or time out the menu. Detached actions:
   which the menu shows;
 - log to `~/Library/Logs/dotfiles-status-actions.log`.
 
+Show Diff and Apply Secrets open a terminal (`dotfiles-status diff [target]`,
+`apply-secrets`), so 1Password and pagers work there.
+
 `discard` uses `git stash`, so `chezmoi git -- stash pop` brings changes back.
 Run from a terminal, the same actions talk to the terminal instead. All the
-logic stays in the script, so moving the menu off Tinycast keeps the buttons.
+logic stays in the script; the menu is only a view over its files.
 
 `private_Library` matters: a plain `Library` would make chezmoi chmod `~/Library` from 700 to 755.
 
