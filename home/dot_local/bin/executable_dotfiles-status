@@ -39,7 +39,8 @@
 #   behind    the remote has commits, none of which touch this profile
 #   drift     `chezmoi status` is not clean: unapplied source or hand edits
 #   packages  the inline Brewfile in run_onchange_before_install-packages.sh
-#             has entries that aren't installed (outdated ones don't count)
+#             has entries that aren't installed (outdated ones don't count);
+#             checked only on the account that owns Homebrew
 #   local     commits or edits in the source repo that aren't pushed yet
 #
 # Must never prompt: it runs unattended. So it fetches over anonymous HTTPS
@@ -220,9 +221,12 @@ EOF
             fi
         fi
 
-        # Packages: the Brewfile is a heredoc inside the install script.
+        # Packages: the Brewfile is a heredoc inside the install script. Only
+        # the Homebrew owner's account checks: others can't install anything,
+        # and there `brew bundle check` reports every installed cask as missing.
         local pkg_script="$src/run_onchange_before_install-packages.sh"
-        if [ -f "$pkg_script" ] && command -v brew >/dev/null; then
+        if [ -f "$pkg_script" ] && command -v brew >/dev/null &&
+            [ "$(stat -f %Su "$(brew --prefix)")" = "$(id -un)" ]; then
             awk '/<<.BREWFILE.$/ { f = 1; next } /^BREWFILE$/ { f = 0 } f' "$pkg_script" >"$STATE_DIR/Brewfile"
             missing=$(brew bundle check --verbose --no-upgrade --file="$STATE_DIR/Brewfile" 2>&1 |
                 sed -n 's/^→ \(.*\) needs to be installed.*/\1/p')
@@ -252,12 +256,6 @@ EOF
     { [ "$ahead" -gt 0 ] || [ "$dirty" -gt 0 ]; } && prompt="$prompt ⇡"
     prompt=${prompt# }
 
-    local brew_owner shared_brew=false
-    if command -v brew >/dev/null; then
-        brew_owner=$(stat -f %Su "$(brew --prefix)")
-        [ "$brew_owner" != "$(id -un)" ] && shared_brew=true
-    fi
-
     jq -n \
         --arg status "$status" \
         --arg checked_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
@@ -267,7 +265,6 @@ EOF
         --arg web "$web" \
         --argjson fetched "$([ "$fetch" = 1 ] && echo true || echo false)" \
         --argjson behind "${behind:-0}" --argjson ahead "${ahead:-0}" --argjson dirty "${dirty:-0}" \
-        --argjson shared_brew "$shared_brew" \
         --argjson commits "$(printf '%s\n' "$commits" | jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {sha: .[0], subject: (.[1:] | join("\t"))})')" \
         --argjson incoming "$(printf '%s\n' "$incoming" | json_lines)" \
         --argjson drift "$(printf '%s\n' "$drift" | json_lines)" \
@@ -278,7 +275,7 @@ EOF
           error: $error, warning: $warning, repo_url: $web,
           behind: $behind, ahead: $ahead, dirty: $dirty, changes: $changes,
           commits: $commits, incoming: $incoming, drift: $drift, readdable: $readdable,
-          packages_missing: $missing, shared_brew: $shared_brew}' >"$STATE.tmp" &&
+          packages_missing: $missing}' >"$STATE.tmp" &&
         mv "$STATE.tmp" "$STATE"
     printf '%s' "$prompt" >"$PROMPT_FILE.tmp" && mv "$PROMPT_FILE.tmp" "$PROMPT_FILE"
     refresh_menu
@@ -296,7 +293,7 @@ cmd_show() {
         + section("update would change"; .incoming)
         + section("drift (chezmoi status)"; .drift)
         + section("uncommitted in the source repo"; .changes // [])
-        + section("missing packages" + (if .shared_brew then " (Homebrew belongs to another account — install there)" else "" end); .packages_missing)
+        + section("missing packages"; .packages_missing)
     ' "$STATE"
 }
 

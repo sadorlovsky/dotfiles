@@ -161,7 +161,8 @@ does the checking. Everything else only reads its output files:
   - **drift:** local `chezmoi status`. Plain `run_` scripts are filtered out,
     because they are pending forever.
   - **packages:** `brew bundle check --no-upgrade` against the heredoc
-    Brewfile.
+    Brewfile, on the Homebrew owner's account only. On another account it
+    reports every installed cask as missing.
   - **local:** unpushed or uncommitted source changes.
 - The results go to `~/.cache/dotfiles-status/{state.json,prompt}`.
 - `check` runs every 15 minutes from `private_Library/LaunchAgents/local.dotfiles-status.plist.tmpl`.

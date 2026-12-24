@@ -117,8 +117,6 @@ def tasks:
       ($state.drift[] | select(edited) | edited_task($state.readdable // [])),
       ($state.packages_missing | length as $n | names(.) as $names
        | if $n == 0 then empty
-         elif $state.shared_brew then
-           [item("\(plural($n; "package")) missing, install from the Homebrew owner’s account"; "sfimage=shippingbox tooltip=\($names | q)")]
          else
            [item("Install \(plural($n; "Missing Package"))"; act("sfimage=shippingbox tooltip=\($names | q) " + bg(["install-packages"])))]
          end),
